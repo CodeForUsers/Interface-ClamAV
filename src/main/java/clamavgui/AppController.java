@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import javax.swing.SwingWorker;
 import javax.swing.Timer;
 
@@ -85,6 +86,15 @@ final class AppController {
     private final ThreatMapService threatMaps = ThreatMapService.live();
     private boolean threatMapBusy;
     private boolean abuseChRejected;
+    private boolean wizardOpen;
+    private String wizardStep = "check";
+    private String wizardError = "";
+    private int wizardProgress;
+    private String latestEngineVersion = "";
+    private boolean engineUpdateAvailable;
+    private boolean engineUpdating;
+    private final AtomicBoolean engineCancel = new AtomicBoolean(false);
+    private Thread engineThread;
 
     AppController(UiBridge ui) {
         this.ui = ui;
@@ -94,6 +104,8 @@ final class AppController {
         loadPreferences();
         ensureRulesDir();
         refreshEnvironment();
+        maybeOpenEngineWizard();
+        checkEngineUpdate();
         checkScheduledScan();
         maybeAutoUpdate();
         maybeNotifySignaturesStale();
@@ -189,7 +201,11 @@ final class AppController {
                 case "history" -> history();
                 case "loadHistory" -> loadHistoryLog(Json.string(params, "logFile"));
                 case "about" -> about();
-                case "installClamAv" -> openDownloads();
+                case "installClamAv" -> openEngineWizard();
+                case "closeEngineWizard" -> closeEngineWizard();
+                case "confirmEngineInstall" -> startEngineInstall(engineUpdating || "update".equals(wizardStep));
+                case "cancelEngineInstall" -> cancelEngineInstall();
+                case "updateEngine" -> openEngineUpdate();
                 case "portsRefresh" -> {
                     refreshPorts(false);
                     publish();
@@ -370,7 +386,7 @@ final class AppController {
     }
 
     private void startScan() {
-        if (busy) {
+        if (busy || !EngineWizard.scansEnabled(tools != null)) {
             return;
         }
         lastRunKind = "scan";
@@ -1424,6 +1440,191 @@ final class AppController {
         return ok();
     }
 
+    private void maybeOpenEngineWizard() {
+        if (EngineWizard.shouldOpen(EngineStore.wizardSeen(), tools != null)) {
+            openEngineWizard();
+        }
+    }
+
+    private String openEngineWizard() {
+        wizardOpen = true;
+        wizardError = "";
+        wizardProgress = 0;
+        engineUpdating = false;
+        wizardStep = tools != null ? "found" : "confirm";
+        publish();
+        loadLatestVersion();
+        return ok();
+    }
+
+    private String closeEngineWizard() {
+        if ("progress".equals(wizardStep)) {
+            engineCancel.set(true);
+        }
+        wizardOpen = false;
+        try {
+            EngineStore.markWizardSeen();
+        } catch (IOException ignored) {
+        }
+        publish();
+        return ok();
+    }
+
+    private String cancelEngineInstall() {
+        engineCancel.set(true);
+        wizardStep = engineUpdating ? "update" : "confirm";
+        wizardError = Messages.get("wizard.cancelled");
+        wizardProgress = 0;
+        publish();
+        return ok();
+    }
+
+    private String openEngineUpdate() {
+        if (tools == null || !EngineStore.usingPrivateCopy(tools.clamscan())) {
+            return error("engine");
+        }
+        wizardOpen = true;
+        wizardError = "";
+        wizardProgress = 0;
+        wizardStep = "update";
+        engineUpdating = true;
+        publish();
+        loadLatestVersion();
+        return ok();
+    }
+
+    private String startEngineInstall(boolean update) {
+        if (engineThread != null && engineThread.isAlive()) {
+            return ok();
+        }
+        if (update && (tools == null || !EngineStore.usingPrivateCopy(tools.clamscan()))) {
+            return error("engine");
+        }
+        engineCancel.set(false);
+        engineUpdating = update;
+        wizardOpen = true;
+        wizardStep = "progress";
+        wizardError = "";
+        wizardProgress = 0;
+        busy = true;
+        publish();
+        engineThread = new Thread(() -> installEngine(update), "clamav-engine");
+        engineThread.setDaemon(true);
+        engineThread.start();
+        return ok();
+    }
+
+    private void installEngine(boolean update) {
+        Path work = AppPaths.dataDir().resolve("engine-download");
+        try {
+            EngineInstaller.deleteTree(work);
+            Files.createDirectories(work);
+            EngineRelease release = EngineRelease.latest();
+            latestEngineVersion = release.version();
+            String fileName = EnginePackages.currentFileName(release.version());
+            String packageUrl = release.assetUrl(fileName);
+            String signatureUrl = release.assetUrl(fileName + ".sig");
+            if (packageUrl.isBlank() || signatureUrl.isBlank()) {
+                throw new IOException("asset");
+            }
+            Path archive = work.resolve(fileName);
+            Path signature = work.resolve(fileName + ".sig");
+            EngineDownload.fetch(packageUrl, archive, engineCancel, percent -> publishProgress(percent / 2));
+            EngineDownload.fetch(signatureUrl, signature, engineCancel, percent -> publishProgress(50 + percent / 2));
+            if (!EngineSignature.verify(archive, signature, EngineSignature.bundledKey())) {
+                Files.deleteIfExists(archive);
+                Files.deleteIfExists(signature);
+                throw new IOException("signature");
+            }
+            publishProgress(100);
+            EngineInstaller.installArchive(archive, AppPaths.engineDir(), release.version(), engineCancel);
+            DatabaseSetup.ensureConfig();
+            EngineInstaller.deleteTree(work);
+            javax.swing.SwingUtilities.invokeLater(() -> {
+                busy = false;
+                wizardOpen = true;
+                wizardStep = "done";
+                wizardError = "";
+                refreshEnvironment();
+                checkEngineUpdate();
+            });
+        } catch (Exception e) {
+            try {
+                EngineInstaller.deleteTree(work);
+            } catch (IOException ignored) {
+            }
+            javax.swing.SwingUtilities.invokeLater(() -> {
+                busy = false;
+                if (engineCancel.get()) {
+                    wizardStep = engineUpdating ? "update" : "confirm";
+                    wizardError = Messages.get("wizard.cancelled");
+                } else {
+                    wizardStep = "error";
+                    wizardError = Messages.get(errorKey(e));
+                }
+                wizardProgress = 0;
+                publish();
+            });
+        }
+    }
+
+    private void publishProgress(int percent) {
+        javax.swing.SwingUtilities.invokeLater(() -> {
+            wizardProgress = percent;
+            publish();
+        });
+    }
+
+    private static String errorKey(Exception error) {
+        String message = error.getMessage() == null ? "" : error.getMessage();
+        if (message.contains("signature")) {
+            return "wizard.errorSignature";
+        }
+        if (message.contains("cancelled")) {
+            return "wizard.cancelled";
+        }
+        if (message.contains("clamscan") || message.contains("package") || message.contains("path")) {
+            return "wizard.errorExtract";
+        }
+        return "wizard.errorDownload";
+    }
+
+    private void loadLatestVersion() {
+        Thread thread = new Thread(() -> {
+            try {
+                EngineRelease release = EngineRelease.latest();
+                javax.swing.SwingUtilities.invokeLater(() -> {
+                    latestEngineVersion = release.version();
+                    publish();
+                });
+            } catch (Exception ignored) {
+            }
+        }, "clamav-release");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    private void checkEngineUpdate() {
+        if (tools == null || !EngineStore.usingPrivateCopy(tools.clamscan())) {
+            engineUpdateAvailable = false;
+            return;
+        }
+        Thread thread = new Thread(() -> {
+            try {
+                EngineRelease release = EngineRelease.latest();
+                boolean newer = release.newerThan(EngineStore.installedVersion());
+                javax.swing.SwingUtilities.invokeLater(() -> {
+                    latestEngineVersion = release.version();
+                    engineUpdateAvailable = newer;
+                    publish();
+                });
+            } catch (Exception ignored) {
+            }
+        }, "clamav-engine-update");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
     private String openDownloads() {
         try {
             Desktop.getDesktop().browse(URI.create("https://www.clamav.net/downloads"));
@@ -1566,6 +1767,21 @@ final class AppController {
         state.put("languages", languageMaps());
         state.put("threatMap", threatMaps.current());
         state.put("abuseCh", abuseChState());
+        state.put("engineWizard", engineWizardState());
+        return state;
+    }
+
+    private Map<String, Object> engineWizardState() {
+        Map<String, Object> state = new LinkedHashMap<>();
+        state.put("open", wizardOpen);
+        state.put("step", wizardStep);
+        state.put("error", wizardError);
+        state.put("progress", wizardProgress);
+        state.put("latestVersion", latestEngineVersion);
+        state.put("systemFound", tools != null && !EngineStore.usingPrivateCopy(tools.clamscan()));
+        state.put("privateCopy", tools != null && EngineStore.usingPrivateCopy(tools.clamscan()));
+        state.put("installedVersion", EngineStore.installedVersion());
+        state.put("updateAvailable", engineUpdateAvailable);
         return state;
     }
 

@@ -150,6 +150,7 @@ function render() {
   if (section === "ports") renderPorts(languageChanged || sectionChanged);
   if (section === "protection") renderProtection(languageChanged || sectionChanged);
   if (section === "settings") renderSettings(languageChanged || sectionChanged);
+  renderEngineWizard();
   if (sectionChanged) {
     const panel = document.getElementById(section);
     panel.classList.remove("enter");
@@ -262,11 +263,14 @@ function renderHome() {
       <button class="btn primary" id="quick" ${!state.engineFound || state.busy ? "disabled" : ""}>${icon("play")} ${t("home.quick")}</button>
       <button class="btn" id="full" ${!state.engineFound || state.busy ? "disabled" : ""}>${icon("scan")} ${t("home.full")}</button>
       <button class="btn" id="custom">${icon("folder")} ${t("home.custom")}</button>
+      ${engineOk ? "" : `<button class="btn" id="home-install">${t("button.installClamAv")}</button>`}
     </div>
     ${threatMapMarkup()}`;
   panel.querySelector("#quick").onclick = () => call("quickScan");
   panel.querySelector("#full").onclick = () => call("fullScan");
   panel.querySelector("#custom").onclick = () => call("setSection", { section: "scan" });
+  const homeInstall = panel.querySelector("#home-install");
+  if (homeInstall) homeInstall.onclick = () => call("installClamAv");
   panel.querySelectorAll("[data-go]").forEach((item) => {
     item.onclick = () => call("setSection", { section: item.dataset.go });
   });
@@ -600,6 +604,8 @@ function renderSettings(rebuild) {
       </div>
     </div>
     <div class="actions">
+      ${state.engineFound ? "" : `<button class="btn primary" id="settings-install">${t("button.installClamAv")}</button>`}
+      ${engineWizard().updateAvailable ? `<button class="btn" id="settings-engine-update">${t("button.updateEngine")}</button>` : ""}
       <button class="btn primary" id="update" ${state.canUpdate && !state.busy ? "" : "disabled"}>${icon("update")} ${t("button.update")}</button>
       <button class="btn" id="extra" ${state.fangfrisch && !state.busy ? "" : "hidden"}>${icon("update")} ${t("button.extraUpdate")}</button>
       <button class="btn" id="rules">${icon("file")} ${t("button.rules")}</button>
@@ -609,6 +615,10 @@ function renderSettings(rebuild) {
       <button class="btn" id="stop" ${state.busy ? "" : "hidden"}>${icon("stop")} ${t("scan.stop")}</button>
     </div>
     <div class="history-list" id="history-list" ${historyOpen ? "" : "hidden"}></div>`;
+  const settingsInstall = panel.querySelector("#settings-install");
+  if (settingsInstall) settingsInstall.onclick = () => call("installClamAv");
+  const settingsEngineUpdate = panel.querySelector("#settings-engine-update");
+  if (settingsEngineUpdate) settingsEngineUpdate.onclick = () => call("updateEngine");
   panel.querySelector("#language").onchange = (event) => call("setLanguage", { language: event.target.value });
   panel.querySelector("#theme").onchange = (event) => call("setTheme", { theme: event.target.value });
   panel.querySelector("#autoupdate").onchange = (event) => call("setAutoUpdate", { enabled: event.target.checked });
@@ -1065,6 +1075,54 @@ function shortestLon(from, to) {
 
 document.getElementById("install-clamav").onclick = () => call("installClamAv");
 applyRailState();
+
+function engineWizard() {
+  return state.engineWizard || {};
+}
+
+function renderEngineWizard() {
+  const wizard = document.getElementById("engine-wizard");
+  const info = engineWizard();
+  if (!info.open) {
+    wizard.hidden = true;
+    wizard.innerHTML = "";
+    return;
+  }
+  const step = info.step || "confirm";
+  let body = "";
+  if (step === "found") {
+    body = `<p>${t("wizard.found")}</p>`;
+  } else if (step === "progress") {
+    body = `<p>${t("wizard.progress")}</p><div class="wizard-bar"><span style="width:${Number(info.progress) || 0}%"></span></div>`;
+  } else if (step === "done") {
+    body = `<p>${t("wizard.done")}</p>`;
+  } else if (step === "error") {
+    body = `<p>${escapeHtml(info.error || t("wizard.errorDownload"))}</p>`;
+  } else if (step === "update") {
+    const version = info.latestVersion ? ` ${escapeHtml(info.latestVersion)}` : "";
+    body = `<p>${t("wizard.updateConfirm")}${version}</p>`;
+    if (info.error) body += `<p>${escapeHtml(info.error)}</p>`;
+  } else {
+    const version = info.latestVersion ? ` ${escapeHtml(info.latestVersion)}` : "";
+    body = `<p>${t("wizard.missing")}</p><p>${t("wizard.confirm")}${version}</p>`;
+    if (info.error) body += `<p>${escapeHtml(info.error)}</p>`;
+  }
+  const actions = step === "progress"
+    ? `<button class="btn" id="wizard-cancel">${t("wizard.cancel")}</button>`
+    : step === "found" || step === "done"
+      ? `<button class="btn primary" id="wizard-close">${t("wizard.continue")}</button>${step === "done" ? `<button class="btn" id="wizard-signatures">${t("button.update")}</button>` : ""}`
+      : `<button class="btn primary" id="wizard-install">${step === "update" || (step === "error" && info.privateCopy) ? t("button.updateEngine") : t("wizard.install")}</button><button class="btn" id="wizard-close">${t("wizard.close")}</button>`;
+  wizard.hidden = false;
+  wizard.innerHTML = `<div class="wizard-card"><h2>${t("wizard.title")}</h2>${body}<div class="actions">${actions}</div></div>`;
+  const close = wizard.querySelector("#wizard-close");
+  if (close) close.onclick = () => call("closeEngineWizard");
+  const install = wizard.querySelector("#wizard-install");
+  if (install) install.onclick = () => call("confirmEngineInstall");
+  const cancel = wizard.querySelector("#wizard-cancel");
+  if (cancel) cancel.onclick = () => call("cancelEngineInstall");
+  const signatures = wizard.querySelector("#wizard-signatures");
+  if (signatures) signatures.onclick = () => call("updateSignatures");
+}
 
 function boot() {
   call("bootstrap").then((next) => {

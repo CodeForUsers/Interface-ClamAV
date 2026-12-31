@@ -17,6 +17,7 @@ final class ProcessSession {
             throws IOException, InterruptedException {
         cancelled = false;
         ProcessBuilder builder = new ProcessBuilder(command);
+        EngineLaunch.prepare(builder, command);
         if (workingDirectory != null) {
             builder.directory(workingDirectory.toFile());
         }

@@ -54,6 +54,32 @@ class ClamAvLocatorTest {
     }
 
     @Test
+    void prefersSystemClamAvOverPrivateCopy() throws Exception {
+        Path system = Files.createDirectories(temp.resolve("system"));
+        Path engine = Files.createDirectories(temp.resolve("engine").resolve("bin"));
+        stubExecutable(system.resolve("clamscan"));
+        stubExecutable(engine.resolve("clamscan"));
+
+        Optional<ClamAvLocator.Tools> tools = ClamAvLocator.findPreferred(List.of(system), temp.resolve("engine"));
+
+        assertTrue(tools.isPresent());
+        assertEquals(system.resolve("clamscan"), tools.get().clamscan());
+    }
+
+    @Test
+    void usesPrivateCopyWhenSystemClamAvIsMissing() throws Exception {
+        Path engine = Files.createDirectories(temp.resolve("engine").resolve("clamav").resolve("bin"));
+        stubExecutable(engine.resolve("clamscan"));
+        stubExecutable(engine.resolve("freshclam"));
+
+        Optional<ClamAvLocator.Tools> tools = ClamAvLocator.findPreferred(List.of(temp.resolve("missing")), temp.resolve("engine"));
+
+        assertTrue(tools.isPresent());
+        assertEquals(engine.resolve("clamscan"), tools.get().clamscan());
+        assertEquals(engine.resolve("freshclam"), tools.get().freshclam());
+    }
+
+    @Test
     void findStillRequiresOnlyClamscan() throws Exception {
         Path dir = Files.createDirectories(temp.resolve("only-clamscan"));
         stubExecutable(dir.resolve("clamscan"));

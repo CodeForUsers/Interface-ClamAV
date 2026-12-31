@@ -20,7 +20,27 @@ final class ClamAvLocator {
     }
 
     static Optional<Tools> find() {
-        return findInDirs(searchDirs());
+        return findPreferred(searchDirs(), AppPaths.engineDir());
+    }
+
+    static Optional<Tools> findPreferred(List<Path> systemDirs, Path engineDir) {
+        Optional<Tools> system = findInDirs(systemDirs);
+        if (system.isPresent()) {
+            return system;
+        }
+        return findInDirs(engineDirs(engineDir));
+    }
+
+    static List<Path> engineDirs(Path engineDir) {
+        List<Path> dirs = new ArrayList<>();
+        if (engineDir == null || !Files.isDirectory(engineDir)) {
+            return dirs;
+        }
+        try (var walk = Files.walk(engineDir, 8)) {
+            walk.filter(Files::isDirectory).forEach(dirs::add);
+        } catch (Exception ignored) {
+        }
+        return dirs;
     }
 
     static Optional<Path> findFangfrisch() {

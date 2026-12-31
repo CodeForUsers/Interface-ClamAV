@@ -101,4 +101,12 @@ final class AppPaths {
     static Path threatMapFile() {
         return dataDir().resolve("threat-map.json");
     }
+
+    static Path engineDir() {
+        return dataDir().resolve("engine");
+    }
+
+    static Path engineWizardFile() {
+        return dataDir().resolve("engine-wizard.properties");
+    }
 }

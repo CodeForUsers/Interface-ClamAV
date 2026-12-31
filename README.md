@@ -2,20 +2,21 @@
 
 Interfaz de escritorio para una suite de análisis basada en ClamAV. Sirve para escanear carpetas, archivos o unidades, actualizar firmas, cargar reglas YARA locales, revisar detecciones con contexto de hashes, vigilar una carpeta, consultar y cambiar las reglas de entrada del cortafuegos de este equipo y, en Linux, consultar el estado de la protección al acceso y lanzar comprobaciones opcionales.
 
-La aplicación no incluye motores externos. Usa el `clamscan` y el `freshclam` instalados en el equipo cuando están disponibles.
+La aplicación no incluye motores externos. Usa el `clamscan` y el `freshclam` instalados en el equipo cuando están disponibles. Si ClamAV no está instalado, o en el primer arranque, abre un asistente que puede descargar la última versión oficial, comprobar su firma y guardar una copia propia en el directorio de datos. Esa copia no pide permisos de administrador y no modifica un ClamAV del sistema. Si ya hay un ClamAV del sistema, la aplicación lo usa y no lo actualiza. Si usas la copia propia y hay una versión oficial más nueva, **Ajustes** muestra **Actualizar ClamAV**.
 
-Ni el instalador ni la aplicación descargan ClamAV, Fangfrisch, YARA, rkhunter ni Lynis. Debes instalar los componentes que quieras usar; la interfaz solo los invoca si ya están en el equipo. Para ClamAV, instala el paquete oficial desde [clamav.net](https://www.clamav.net/downloads) y, después, abre ClamAV GUI.
+El instalador de la interfaz no incluye ClamAV, Fangfrisch, YARA, rkhunter ni Lynis. La aplicación no descarga Fangfrisch, YARA, rkhunter ni Lynis. Si cierras el asistente sin instalar ClamAV, la ventana se abre igual, el análisis queda desactivado y puedes volver a abrir el asistente con **Instalar ClamAV**.
 
 Esta suite **no sustituye** la protección integrada del sistema operativo (por ejemplo Windows Defender, XProtect en macOS o las actualizaciones de seguridad del distribuidor en Linux). Es una herramienta complementaria de análisis bajo tu control.
 
 ## Requisitos
 
 - Java 25 o posterior
-- En el primer arranque con ventana, red para descargar el navegador integrado (Chromium) en el directorio de datos del usuario. Esa descarga no incluye ClamAV ni los demás motores.
-- ClamAV instalado y disponible en el PATH, o en una de estas ubicaciones:
+- En el primer arranque con ventana, red para descargar el navegador integrado (Chromium) en el directorio de datos del usuario. Esa descarga del navegador no incluye ClamAV.
+- ClamAV, ya instalado o descargado después por el asistente. Si ya está en el equipo, se busca en el PATH o en estas ubicaciones:
   - Windows: `C:\Program Files\ClamAV` o la carpeta indicada por `CLAMAV_HOME`
   - macOS: `/opt/homebrew/bin` o `/usr/local/bin`
   - Linux: `/usr/bin` o `/usr/local/bin`
+- Red, si el asistente tiene que descargar ClamAV o si actualizas las firmas.
 
 ## Compilar
 
@@ -33,11 +34,11 @@ Las releases publican un instalador para cada sistema:
 - Windows: `ClamAV-GUI-<versión>-windows.exe`
 - Linux: `ClamAV-GUI-<versión>-linux-<arquitectura>.deb`
 
-Descárgalos desde [las releases del repositorio](https://github.com/CodeForUsers/Interface-ClamAV/releases). Esos instaladores incluyen el entorno Java. No incluyen ClamAV, Fangfrisch, YARA, rkhunter ni Lynis. Instala ClamAV antes de analizar.
+Descárgalos desde [las releases del repositorio](https://github.com/CodeForUsers/Interface-ClamAV/releases). Esos instaladores incluyen el entorno Java. No incluyen ClamAV, Fangfrisch, YARA, rkhunter ni Lynis. Si falta ClamAV, el asistente de la ventana puede instalar una copia propia desde los paquetes oficiales.
 
 En macOS la imagen no está firmada por Apple. Si el sistema la bloquea, ábrela con clic derecho y **Abrir**. En Windows, SmartScreen puede avisar porque el instalador no está firmado.
 
-También puedes generar el instalador en el sistema correspondiente. Los scripts `scripts/package-app.sh` (macOS y Linux) y `scripts/package-app.ps1` (Windows) no descargan ni instalan ClamAV. La salida queda en `target/dist/`. El directorio `target/` sigue ignorado por Git.
+También puedes generar el instalador en el sistema correspondiente. Los scripts `scripts/package-app.sh` (macOS y Linux) y `scripts/package-app.ps1` (Windows) no descargan ni instalan ClamAV. La salida queda en `target/dist/`. El directorio `target/` sigue ignorado por Git. La copia propia de ClamAV, si la pides, la descarga la aplicación ya instalada, no el script de empaquetado.
 
 Necesitas `jpackage` del JDK 25 en el PATH. En Windows hace falta WiX Toolset 3. En Linux hace falta `fakeroot`. Ejemplo en macOS o Linux:
 
@@ -56,13 +57,13 @@ La ventana de escritorio carga la interfaz HTML, CSS y JavaScript desde el propi
 
 La primera vez que se abre la ventana, la aplicación descarga el navegador integrado en el directorio de datos y muestra un aviso mientras termina. Las siguientes aperturas reutilizan esa copia. El análisis sin ventana (`--scan`) no abre Chromium.
 
-En el primer uso, abre **Ajustes** y pulsa **Actualizar firmas**. La aplicación crea su propia configuración en el directorio de datos del usuario y descarga las firmas ahí, sin pedir permisos de administrador:
+En el primer arranque de la ventana se abre el asistente de ClamAV. Si el motor ya está en el equipo, el asistente lo indica y deja continuar. Si falta, pide confirmación antes de descargar el paquete oficial y su firma. Después de instalarlo, abre **Ajustes** y pulsa **Actualizar firmas**. La aplicación crea su propia configuración en el directorio de datos del usuario y descarga las firmas ahí, sin pedir permisos de administrador:
 
 - Windows: `%LOCALAPPDATA%\ClamAV GUI`
 - macOS: `~/Library/Application Support/ClamAV GUI`
 - Linux: `~/.local/share/clamav-gui`
 
-Dentro de ese directorio también guarda la cuarentena (`quarantine`), el historial de escaneos (`history`), las preferencias (`preferences.properties`), el idioma elegido (`language.properties`), el tema (`theme.properties`), la actualización automática de firmas (`autoupdate.properties`), la programación diaria (`schedule.properties`), las reglas YARA (`rules`), la copia de la interfaz (`ui`), el navegador integrado (`jcef-bundle`), la última lectura del mapa (`threat-map.json`), el token opcional de Cloudflare Radar (`radar.token`), la clave opcional de abuse.ch (`abusech.key`) y, si usas Fangfrisch, las firmas no oficiales (`unofficial`).
+Dentro de ese directorio también guarda la cuarentena (`quarantine`), el historial de escaneos (`history`), las preferencias (`preferences.properties`), el idioma elegido (`language.properties`), el tema (`theme.properties`), la actualización automática de firmas (`autoupdate.properties`), la programación diaria (`schedule.properties`), las reglas YARA (`rules`), la copia de la interfaz (`ui`), el navegador integrado (`jcef-bundle`), la última lectura del mapa (`threat-map.json`), el token opcional de Cloudflare Radar (`radar.token`), la clave opcional de abuse.ch (`abusech.key`), la copia propia de ClamAV (`engine`), si el asistente ya se mostró (`engine-wizard.properties`) y, si usas Fangfrisch, las firmas no oficiales (`unofficial`).
 
 ### Ventana
 
@@ -73,7 +74,7 @@ La cabecera permanece visible: muestra el nombre de la aplicación y el estado d
 - **Cuarentena**: archivos aislados, con **Restaurar**, **Eliminar** y **Abrir carpeta**.
 - **Puertos**: reglas de entrada del cortafuegos de este equipo.
 - **Protección**: **Vigilar carpeta**, **Dejar de vigilar**, **Programar**, el estado de la protección al abrir archivos en Linux y, si esas herramientas existen, **Buscar rootkits** y **Auditar sistema**.
-- **Ajustes**: idioma, tema, **Actualizar firmas automáticamente**, el token opcional de Cloudflare Radar, la clave opcional de abuse.ch, **Actualizar firmas**, **Actualizar firmas extra**, **Abrir reglas**, **Abrir datos**, **Historial** y **Acerca de**.
+- **Ajustes**: idioma, tema, **Actualizar firmas automáticamente**, el token opcional de Cloudflare Radar, la clave opcional de abuse.ch, **Instalar ClamAV** cuando falta el motor, **Actualizar ClamAV** cuando la copia propia está atrasada, **Actualizar firmas**, **Actualizar firmas extra**, **Abrir reglas**, **Abrir datos**, **Historial** y **Acerca de**.
 
 ### Inicio y los tres análisis
 
@@ -85,7 +86,7 @@ La cabecera permanece visible: muestra el nombre de la aplicación y el estado d
 
 Debajo de esos botones, **Inicio** muestra un bloque compacto con un globo que gira despacio. La imagen de la Tierra es NASA Blue Marble, de dominio público. El giro se pausa al pasar el ratón o al pulsar el globo. Sin token, los arcos y el total del día salen de OffSeq Mirage, que publica lo que ve su red de honeypots. Si guardas en **Ajustes** un token de lectura de Cloudflare Radar, el globo pasa a mostrar los flujos de país a país que mitiga esa red, en porcentaje. Ninguna de las dos fuentes es el recuento de todos los ataques del mundo, ni el origen de un archivo analizado en este equipo. El crédito de la fuente aparece junto al resumen. Si la consulta falla, se mantiene la última lectura guardada.
 
-**Análisis rápido** y **Análisis completo** solo informan detecciones, aunque en **Escaneo** esté elegida la cuarentena o la eliminación. Reutilizan el flujo de escaneo actual y cambian el área de trabajo a **Escaneo** para que veas el progreso, las amenazas y el registro. Si el análisis usa `clamscan`, aplican el límite por archivo y las exclusiones actuales. Si en **Escaneo** está marcada **Usar clamd si está disponible**, ese análisis usa `clamdscan` y no recibe ese límite ni esas exclusiones. Si falta ClamAV, esos dos botones quedan desactivados. Las exclusiones, el límite y el registro siguen en **Escaneo**.
+**Análisis rápido** y **Análisis completo** solo informan detecciones, aunque en **Escaneo** esté elegida la cuarentena o la eliminación. Reutilizan el flujo de escaneo actual y cambian el área de trabajo a **Escaneo** para que veas el progreso, las amenazas y el registro. Si el análisis usa `clamscan`, aplican el límite por archivo y las exclusiones actuales. Si en **Escaneo** está marcada **Usar clamd si está disponible**, ese análisis usa `clamdscan` y no recibe ese límite ni esas exclusiones. Si falta ClamAV, esos dos botones quedan desactivados y **Inicio** muestra **Instalar ClamAV**. Las exclusiones, el límite y el registro siguen en **Escaneo**.
 
 ### Idioma
 
