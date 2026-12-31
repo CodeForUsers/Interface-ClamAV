@@ -1,0 +1,15 @@
+target/
+dependency-reduced-pom.xml
+.idea/
+*.iml
+.classpath
+.project
+.settings/
+.DS_Store
+*.log
+hs_err_pid*
+.superpowers/
+*.token
+*.key
+radar.token
+abusech.key

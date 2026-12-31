@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ClamAV</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <div class="app" id="app">
+    <header class="top">
+      <div class="brand">
+        <img class="logo" src="logo.png" alt="">
+        <div>
+          <strong id="brand-name">ClamAV</strong>
+          <p id="brand-sub"></p>
+        </div>
+      </div>
+      <div class="status-strip" id="status-strip">
+        <p id="engine-status"></p>
+        <p class="status-meta">
+          <span id="run-status"></span>
+          <span id="yara-status"></span>
+        </p>
+        <div class="busy-bar" id="busy-bar" hidden><span></span></div>
+      </div>
+      <button type="button" class="btn ghost" id="install-clamav" hidden></button>
+    </header>
+    <nav class="rail" id="rail">
+      <div class="rail-nav" id="rail-nav"></div>
+      <button type="button" class="rail-toggle" id="rail-toggle"></button>
+    </nav>
+    <main class="work" id="work">
+      <section id="home" class="panel"></section>
+      <section id="scan" class="panel" hidden></section>
+      <section id="quarantine" class="panel" hidden></section>
+      <section id="ports" class="panel" hidden></section>
+      <section id="protection" class="panel" hidden></section>
+      <section id="settings" class="panel" hidden></section>
+    </main>
+  </div>
+  <script src="earth-data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
