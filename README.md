@@ -27,9 +27,19 @@ El ejecutable queda en `target/clamav-gui.jar`.
 
 ## Paquetes
 
-Los scripts `scripts/package-app.sh` (macOS y Linux) y `scripts/package-app.ps1` (Windows) generan el instalador para el sistema en el que se ejecutan. No descargan ni instalan ClamAV: el motor debe estar ya instalado en el equipo y el paquete no lo incluye. La salida queda en `target/dist/`. El directorio `target/` sigue ignorado por Git.
+Las releases publican un instalador para cada sistema:
 
-En macOS necesitas `jpackage` (JDK 25) en el PATH. Ejemplo:
+- macOS: `ClamAV-GUI-<versión>-macos-<arquitectura>.dmg`
+- Windows: `ClamAV-GUI-<versión>-windows.exe`
+- Linux: `ClamAV-GUI-<versión>-linux-<arquitectura>.deb`
+
+Descárgalos desde [las releases del repositorio](https://github.com/CodeForUsers/Interface-ClamAV/releases). Esos instaladores incluyen el entorno Java. No incluyen ClamAV, Fangfrisch, YARA, rkhunter ni Lynis. Instala ClamAV antes de analizar.
+
+En macOS la imagen no está firmada por Apple. Si el sistema la bloquea, ábrela con clic derecho y **Abrir**. En Windows, SmartScreen puede avisar porque el instalador no está firmado.
+
+También puedes generar el instalador en el sistema correspondiente. Los scripts `scripts/package-app.sh` (macOS y Linux) y `scripts/package-app.ps1` (Windows) no descargan ni instalan ClamAV. La salida queda en `target/dist/`. El directorio `target/` sigue ignorado por Git.
+
+Necesitas `jpackage` del JDK 25 en el PATH. En Windows hace falta WiX Toolset 3. En Linux hace falta `fakeroot`. Ejemplo en macOS o Linux:
 
 ```bash
 chmod +x scripts/package-app.sh
