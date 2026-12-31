@@ -65,16 +65,35 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y fakeroot
 
-      - name: Instalar WiX 3
+      - name: Preparar WiX 3
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          choco install wixtoolset --version=3.14.1 -y --no-progress
-          $wix = "C:\Program Files (x86)\WiX Toolset v3.14\bin"
-          if (-not (Test-Path $wix)) {
-            throw "WiX 3 no quedó instalado."
+          $candidates = @()
+          if ($env:WIX) { $candidates += (Join-Path $env:WIX "bin") }
+          $candidates += @(
+            "C:\Program Files (x86)\WiX Toolset v3.14\bin",
+            "C:\Program Files (x86)\WiX Toolset v3.11\bin"
+          )
+          $candle = Get-Command candle.exe -ErrorAction SilentlyContinue
+          $found = $null
+          if ($candle) {
+            $found = Split-Path -Parent $candle.Source
+          } else {
+            $found = $candidates | Where-Object { $_ -and (Test-Path (Join-Path $_ "candle.exe")) } | Select-Object -First 1
           }
-          Add-Content -Path $env:GITHUB_PATH -Value $wix
+          if (-not $found) {
+            choco install wixtoolset --no-progress -y
+            if ($LASTEXITCODE -ne 0) {
+              throw "No se pudo instalar WiX 3."
+            }
+            $found = $candidates | Where-Object { $_ -and (Test-Path (Join-Path $_ "candle.exe")) } | Select-Object -First 1
+          }
+          if (-not $found -or -not (Test-Path (Join-Path $found "candle.exe"))) {
+            throw "WiX 3 no está disponible."
+          }
+          Write-Host "WiX 3 en $found"
+          Add-Content -Path $env:GITHUB_PATH -Value $found
 
       - name: Generar el instalador
         shell: bash
