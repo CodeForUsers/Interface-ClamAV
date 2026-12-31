@@ -6,7 +6,7 @@
 
     <groupId>com.codeforusers</groupId>
     <artifactId>clamav-gui</artifactId>
-    <version>3.5.0</version>
+    <version>3.6.0</version>
     <name>ClamAV GUI</name>
     <description>Interfaz gráfica para escanear archivos y actualizar firmas con ClamAV.</description>
 

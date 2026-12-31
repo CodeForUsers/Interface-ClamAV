@@ -19,7 +19,7 @@ import java.util.function.Supplier;
 
 final class ThreatMapService {
     private static final Duration FRESH = Duration.ofMinutes(5);
-    private static final String USER_AGENT = "ClamAV-GUI/3.5.0";
+    private static final String USER_AGENT = "ClamAV-GUI/3.6.0";
 
     private final HttpClient client;
     private final String mirageBase;
