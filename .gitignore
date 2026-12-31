@@ -9,6 +9,7 @@ dependency-reduced-pom.xml
 *.log
 hs_err_pid*
 .superpowers/
+docs/superpowers/
 *.token
 *.key
 radar.token
