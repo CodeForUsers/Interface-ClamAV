@@ -1409,7 +1409,7 @@ Skip this step unless the user asked to commit.
 
 - [ ] **Step 1: Replace the license**
 
-Download the GPL-3.0 text from `https://www.gnu.org/licenses/gpl-3.0.txt` and save it as `LICENSE`. Keep a copyright line `Copyright (c) 2024-2026 BlueFox` above the license text.
+Download the GPL-3.0 text from `https://www.gnu.org/licenses/gpl-3.0.txt` and save it as `LICENSE`. Keep a copyright line `Copyright (c) 2024-2026 David Carreres Gómez` above the license text.
 
 - [ ] **Step 2: Update README and version**
 

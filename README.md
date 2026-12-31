@@ -211,7 +211,7 @@ mvn -q test
 
 ## Licencia
 
-La interfaz ClamAV GUI (este repositorio) se distribuye bajo [GNU GPL versión 3](https://www.gnu.org/licenses/gpl-3.0.html). El texto completo está en el archivo `LICENSE`.
+La interfaz ClamAV GUI (este repositorio) es copyright de David Carreres Gómez y se distribuye bajo [GNU GPL versión 3](https://www.gnu.org/licenses/gpl-3.0.html). El texto completo está en el archivo `LICENSE`.
 
 Los motores y servicios externos que la suite puede usar conservan sus propias licencias y condiciones:
 
